@@ -31,19 +31,32 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isOwner() {
+      return isVerified() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'rafa.delcastillo74@gmail.com';
+    }
+
+    function hasAuthorizedEmailDoc() {
+      return isVerified() &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/authorizedEmails/$(request.auth.token.email.lower()));
+    }
+
     function isAdmin() {
-      return isVerified() && (
-        request.auth.token.email == 'rafa.delcastillo74@gmail.com' ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      return isOwner() || (
+        isVerified() && (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+          (
+            hasAuthorizedEmailDoc() &&
+            get(/databases/$(database)/documents/authorizedEmails/$(request.auth.token.email.lower())).data.role == 'admin'
+          )
+        )
       );
     }
 
     function isAuthorized() {
-      return isAdmin() || (
-        isVerified() &&
-        request.auth.token.email is string &&
-        exists(/databases/$(database)/documents/authorizedEmails/$(request.auth.token.email.lower()))
-      );
+      return isAdmin() || hasAuthorizedEmailDoc();
     }
 
     function isOptionalBoundedList(val, maxSize) {

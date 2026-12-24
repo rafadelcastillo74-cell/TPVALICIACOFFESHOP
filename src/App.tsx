@@ -42,11 +42,11 @@ import {
   handleFirestoreError,
   OperationType,
   OWNER_EMAIL,
+  signOutFirebase,
   testConnection,
 } from './lib/firebase';
 import { executePrintJob } from './lib/thermalPrinter';
 import {
-  fetchAdminStaffList,
   fetchAuthorizedEmails,
   openOrderForTable,
   syncCatalogImagesToFirestore,
@@ -62,7 +62,6 @@ import type {
   PrinterConfig,
   PrintJob,
   Product,
-  StaffMemberPrivate,
   StaffMemberPublic,
   VenueConfig,
 } from './types/tpv';
@@ -76,7 +75,7 @@ function TpvWorkspace() {
   const [loadingVenue, setLoadingVenue] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
 
-  // Operator session (Alejandro / waiters)
+  // Authenticated Google operator
   const [operator, setOperator] = useState<StaffMemberPublic | null>(null);
 
   // Cloud state
@@ -86,8 +85,6 @@ function TpvWorkspace() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [tables, setTables] = useState<BarTable[]>([]);
-  const [staffPublic, setStaffPublic] = useState<StaffMemberPublic[]>([]);
-  const [staffPrivate, setStaffPrivate] = useState<StaffMemberPrivate[]>([]);
   const [authorizedEmails, setAuthorizedEmails] = useState<AuthorizedEmailRecord[]>([]);
 
   // Active navigation & selected table/order
@@ -148,29 +145,50 @@ function TpvWorkspace() {
       try {
         const lowerEmail = (user.email || '').toLowerCase();
         const isOwner = lowerEmail === OWNER_EMAIL;
-        let adminFlag = isOwner;
-        if (!adminFlag) {
-          const adminSnap = await getDoc(doc(db, 'admins', user.uid));
-          adminFlag = adminSnap.exists();
-        }
-        setIsFirebaseAdmin(adminFlag);
+        let authEmailData: AuthorizedEmailRecord | null = null;
+        let adminDocExists = false;
 
-        let allowed = adminFlag;
-        if (!allowed && lowerEmail) {
-          const authEmailSnap = await getDoc(doc(db, 'authorizedEmails', lowerEmail));
-          allowed = authEmailSnap.exists();
+        if (!isOwner && lowerEmail) {
+          const [authEmailSnap, adminSnap] = await Promise.all([
+            getDoc(doc(db, 'authorizedEmails', lowerEmail)),
+            getDoc(doc(db, 'admins', user.uid)),
+          ]);
+          if (authEmailSnap.exists()) {
+            authEmailData = authEmailSnap.data() as AuthorizedEmailRecord;
+          }
+          adminDocExists = adminSnap.exists();
         }
+
+        const adminFlag = isOwner || adminDocExists || authEmailData?.role === 'admin';
+        const allowed = adminFlag || Boolean(authEmailData);
+        setIsFirebaseAdmin(adminFlag);
         setIsAuthorized(allowed);
 
         if (allowed) {
           const venueSnap = await getDoc(doc(db, 'config', 'venue'));
-          setIsInitialized(venueSnap.exists());
-          if (adminFlag && venueSnap.exists()) {
-            const [priv, emails] = await Promise.all([
-              fetchAdminStaffList(),
-              fetchAuthorizedEmails(),
-            ]);
-            setStaffPrivate(priv);
+          const initialized = venueSnap.exists();
+          setIsInitialized(initialized);
+
+          const safeName = (
+            authEmailData?.label ||
+            user.displayName ||
+            (isOwner ? 'Propietario' : lowerEmail.split('@')[0]) ||
+            'Usuario'
+          )
+            .trim()
+            .slice(0, 60);
+
+          setOperator({
+            id: `g_${user.uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24)}`,
+            displayName: safeName,
+            username: lowerEmail.slice(0, 40),
+            role: adminFlag ? 'admin' : 'camarero',
+            active: true,
+            avatarColor: adminFlag ? '#9F2B2B' : '#2F6F4E',
+          });
+
+          if (adminFlag && initialized) {
+            const emails = await fetchAuthorizedEmails();
             setAuthorizedEmails(emails);
           }
         }
@@ -188,13 +206,50 @@ function TpvWorkspace() {
 
   const refreshAdminLists = useCallback(async () => {
     if (!isFirebaseAdmin) return;
-    const [priv, emails] = await Promise.all([
-      fetchAdminStaffList(),
-      fetchAuthorizedEmails(),
-    ]);
-    setStaffPrivate(priv);
+    const emails = await fetchAuthorizedEmails();
     setAuthorizedEmails(emails);
   }, [isFirebaseAdmin]);
+
+  // Live role sync for non-owner users so promotion/demotion/removal takes effect immediately
+  useEffect(() => {
+    const email = (firebaseUser?.email || '').toLowerCase();
+    if (!authReady || !firebaseUser || !email || email === OWNER_EMAIL) return;
+
+    const unsub = onSnapshot(
+      doc(db, 'authorizedEmails', email),
+      async (snap) => {
+        if (!snap.exists()) {
+          setIsAuthorized(false);
+          setIsFirebaseAdmin(false);
+          setOperator(null);
+          return;
+        }
+        const rec = snap.data() as AuthorizedEmailRecord;
+        const nextIsAdmin = rec.role === 'admin';
+        setIsAuthorized(true);
+        setIsFirebaseAdmin(nextIsAdmin);
+        setOperator({
+          id: `g_${firebaseUser.uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24)}`,
+          displayName: (rec.label || firebaseUser.displayName || email.split('@')[0] || 'Usuario')
+            .trim()
+            .slice(0, 60),
+          username: email.slice(0, 40),
+          role: nextIsAdmin ? 'admin' : 'camarero',
+          active: true,
+          avatarColor: nextIsAdmin ? '#9F2B2B' : '#2F6F4E',
+        });
+        if (nextIsAdmin) {
+          const emails = await fetchAuthorizedEmails().catch(() => []);
+          if (emails.length > 0) setAuthorizedEmails(emails);
+        }
+      },
+      () => {
+        // Ignore transient permission error during sign-out
+      }
+    );
+
+    return () => unsub();
+  }, [authReady, firebaseUser]);
 
   // Live Firestore subscriptions when authorized and initialized
   useEffect(() => {
@@ -253,14 +308,6 @@ function TpvWorkspace() {
         query(collection(db, 'tables'), limit(150)),
         (snap) => setTables(snap.docs.map((d) => d.data() as BarTable)),
         (err) => handleFirestoreError(err, OperationType.LIST, 'tables')
-      )
-    );
-
-    unsubs.push(
-      onSnapshot(
-        query(collection(db, 'staffPublic'), limit(100)),
-        (snap) => setStaffPublic(snap.docs.map((d) => d.data() as StaffMemberPublic)),
-        (err) => handleFirestoreError(err, OperationType.LIST, 'staffPublic')
       )
     );
 
@@ -389,13 +436,7 @@ function TpvWorkspace() {
         isAuthorized={isAuthorized}
         isFirebaseAdmin={isFirebaseAdmin}
         isInitialized={isInitialized}
-        staffPublic={staffPublic}
-        staffPrivate={staffPrivate}
         loadingVenue={loadingVenue}
-        onSelectOperator={(op) => {
-          setOperator(op);
-          setActiveTab('mesas');
-        }}
         onInitialized={handleInitialized}
       />
     );
@@ -457,9 +498,10 @@ function TpvWorkspace() {
         <button
           type="button"
           onClick={() => {
-            setOperator(null);
             setSelectedTableId('');
+            void signOutFirebase();
           }}
+          title={`Cerrar sesión (${firebaseUser.email || operator.displayName})`}
           className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-[#1C1917] bg-[#F3F0EA] hover:bg-[#E5E0D8] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <span
@@ -544,9 +586,9 @@ function TpvWorkspace() {
 
         {activeTab === 'equipo' && isAdmin && (
           <StaffManager
-            staffPrivate={staffPrivate}
             authorizedEmails={authorizedEmails}
             currentOwnerUid={firebaseUser.uid}
+            currentUserEmail={firebaseUser.email || ''}
             ownerEmail={OWNER_EMAIL}
             onRefresh={refreshAdminLists}
             onNotify={notify}

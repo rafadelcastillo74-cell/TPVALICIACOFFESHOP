@@ -412,19 +412,37 @@ export async function deleteStaffMember(staffId: string): Promise<void> {
 export async function addAuthorizedEmail(
   email: string,
   label: string,
-  addedByUid: string
+  addedByUid: string,
+  role: 'admin' | 'staff' = 'staff'
 ): Promise<void> {
   const cleanEmail = clampStr(email.toLowerCase(), 120);
   try {
     await setDoc(doc(db, 'authorizedEmails', cleanEmail), {
       email: cleanEmail,
-      label: clampStr(label || cleanEmail, 80),
-      role: 'staff',
+      label: clampStr(label || cleanEmail.split('@')[0] || cleanEmail, 80),
+      role,
       addedBy: addedByUid,
       createdAt: serverTimestamp(),
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `authorizedEmails/${cleanEmail}`);
+  }
+}
+
+export async function updateAuthorizedEmail(
+  email: string,
+  patch: { label: string; role: 'admin' | 'staff' },
+  addedByUid: string
+): Promise<void> {
+  const cleanEmail = clampStr(email.toLowerCase(), 120);
+  try {
+    await updateDoc(doc(db, 'authorizedEmails', cleanEmail), {
+      label: clampStr(patch.label || cleanEmail.split('@')[0] || cleanEmail, 80),
+      role: patch.role,
+      addedBy: addedByUid,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `authorizedEmails/${cleanEmail}`);
   }
 }
 
