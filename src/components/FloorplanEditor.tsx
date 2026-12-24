@@ -7,6 +7,7 @@ import {
   Save,
   Trash2,
 } from 'lucide-react';
+import { ZoomableCanvas } from './ZoomableCanvas';
 import {
   deleteTableDoc,
   makeSafeId,
@@ -42,6 +43,7 @@ export function FloorplanEditor({ tables, floorplan, onNotify }: FloorplanEditor
   const [dirtyIds, setDirtyIds] = useState<Set<string>>(new Set());
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
   const dragRef = useRef<DragTarget | null>(null);
+  const zoomRef = useRef(1);
 
   const snap = (val: number) =>
     draftFp.showGrid ? Math.round(val / draftFp.gridSize) * draftFp.gridSize : Math.round(val);
@@ -66,6 +68,7 @@ export function FloorplanEditor({ tables, floorplan, onNotify }: FloorplanEditor
     origX: number,
     origY: number
   ) => {
+    if (!e.isPrimary) return;
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     setSelectedKind(kind);
@@ -75,9 +78,10 @@ export function FloorplanEditor({ tables, floorplan, onNotify }: FloorplanEditor
 
   const handlePointerMove = (e: PointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
-    if (!drag) return;
-    const dx = e.clientX - drag.startX;
-    const dy = e.clientY - drag.startY;
+    if (!drag || !e.isPrimary) return;
+    const z = zoomRef.current || 1;
+    const dx = (e.clientX - drag.startX) / z;
+    const dy = (e.clientY - drag.startY) / z;
     const nx = Math.max(0, Math.min(draftFp.canvasWidth - 40, snap(drag.origX + dx)));
     const ny = Math.max(0, Math.min(draftFp.canvasHeight - 40, snap(drag.origY + dy)));
 
@@ -368,27 +372,33 @@ export function FloorplanEditor({ tables, floorplan, onNotify }: FloorplanEditor
       </div>
 
       {/* Canvas + Inspector */}
-      <div className="flex-1 grid grid-cols-1 xl:grid-cols-12 gap-4 min-h-0">
-        <div
-          className="xl:col-span-9 overflow-auto pos-scroll bg-[#F3F0EA] border border-[#E5E0D8] rounded-xl p-4"
-          onClick={() => {
+      <div className="flex-1 grid grid-cols-1 xl:grid-cols-12 gap-4 min-h-0 overflow-y-auto xl:overflow-hidden">
+        <ZoomableCanvas
+          contentWidth={draftFp.canvasWidth}
+          contentHeight={draftFp.canvasHeight}
+          className="xl:col-span-9 min-h-[360px] xl:min-h-0"
+          onBackgroundClick={() => {
             setSelectedKind(null);
             setSelectedId('');
           }}
         >
-          <div
-            className="relative mx-auto bg-[#FAF9F6] border border-[#D6CFC4] rounded-lg select-none touch-none"
-            style={{
-              width: draftFp.canvasWidth,
-              height: draftFp.canvasHeight,
-              backgroundImage: draftFp.showGrid
-                ? 'radial-gradient(#C9C2B6 1px, transparent 1px)'
-                : undefined,
-              backgroundSize: draftFp.showGrid
-                ? `${draftFp.gridSize}px ${draftFp.gridSize}px`
-                : undefined,
-            }}
-          >
+          {({ zoom }) => {
+            zoomRef.current = zoom;
+            return (
+              <div
+                data-canvas-bg="true"
+                className="relative bg-[#FAF9F6] border border-[#D6CFC4] rounded-lg select-none touch-none"
+                style={{
+                  width: draftFp.canvasWidth,
+                  height: draftFp.canvasHeight,
+                  backgroundImage: draftFp.showGrid
+                    ? 'radial-gradient(#C9C2B6 1px, transparent 1px)'
+                    : undefined,
+                  backgroundSize: draftFp.showGrid
+                    ? `${draftFp.gridSize}px ${draftFp.gridSize}px`
+                    : undefined,
+                }}
+              >
             {draftFp.elements.map((el) => {
               const isSelected = selectedKind === 'element' && selectedId === el.id;
               return (
@@ -461,8 +471,10 @@ export function FloorplanEditor({ tables, floorplan, onNotify }: FloorplanEditor
                 </div>
               );
             })}
-          </div>
-        </div>
+              </div>
+            );
+          }}
+        </ZoomableCanvas>
 
         {/* Properties panel */}
         <div className="xl:col-span-3 bg-white border border-[#E5E0D8] rounded-xl p-4 h-fit">

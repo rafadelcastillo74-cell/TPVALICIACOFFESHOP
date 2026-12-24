@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Clock, LayoutGrid, Map as MapIcon, PencilRuler, Users } from 'lucide-react';
+import { ZoomableCanvas } from './ZoomableCanvas';
 import {
   formatMoney,
   ZONE_LABELS,
@@ -199,20 +200,26 @@ export function FloorplanView({
 
       {/* Interactive Floorplan View */}
       {viewMode === 'map' ? (
-        <div className="flex-1 overflow-auto pos-scroll bg-[#F3F0EA] border border-[#E5E0D8] rounded-xl p-4 min-h-[480px]">
-          <div
-            className="relative mx-auto bg-[#FAF9F6] border border-[#D6CFC4] rounded-lg shadow-sm"
-            style={{
-              width: floorplan.canvasWidth,
-              height: floorplan.canvasHeight,
-              backgroundImage: floorplan.showGrid
-                ? `radial-gradient(#D6CFC4 1px, transparent 1px)`
-                : undefined,
-              backgroundSize: floorplan.showGrid
-                ? `${floorplan.gridSize}px ${floorplan.gridSize}px`
-                : undefined,
-            }}
-          >
+        <ZoomableCanvas
+          contentWidth={floorplan.canvasWidth}
+          contentHeight={floorplan.canvasHeight}
+          className="flex-1 min-h-[340px]"
+        >
+          {() => (
+            <div
+              data-canvas-bg="true"
+              className="relative bg-[#FAF9F6] border border-[#D6CFC4] rounded-lg shadow-sm"
+              style={{
+                width: floorplan.canvasWidth,
+                height: floorplan.canvasHeight,
+                backgroundImage: floorplan.showGrid
+                  ? `radial-gradient(#D6CFC4 1px, transparent 1px)`
+                  : undefined,
+                backgroundSize: floorplan.showGrid
+                  ? `${floorplan.gridSize}px ${floorplan.gridSize}px`
+                  : undefined,
+              }}
+            >
             {/* Architectural fixtures */}
             {floorplan.elements.map((el) => {
               const style = {
@@ -331,8 +338,9 @@ export function FloorplanView({
                 </button>
               );
             })}
-          </div>
-        </div>
+            </div>
+          )}
+        </ZoomableCanvas>
       ) : (
         /* Touch-friendly Grid / Mobile View */
         <div className="flex-1 overflow-y-auto pb-20 lg:pb-6">
