@@ -11,9 +11,18 @@ import {
 } from 'react';
 import { Maximize2, Minus, Plus } from 'lucide-react';
 
+export interface FocusRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 interface ZoomableCanvasProps {
   contentWidth: number;
   contentHeight: number;
+  focusRect?: FocusRect | null;
+  focusKey?: string;
   className?: string;
   children: (ctx: { zoom: number; isPanning: boolean }) => ReactNode;
   onBackgroundClick?: () => void;
@@ -40,6 +49,8 @@ function getTouchCenter(t1: React.Touch, t2: React.Touch) {
 export function ZoomableCanvas({
   contentWidth,
   contentHeight,
+  focusRect = null,
+  focusKey = 'all',
   className = '',
   children,
   onBackgroundClick,
@@ -48,6 +59,9 @@ export function ZoomableCanvas({
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
+  const [animating, setAnimating] = useState(false);
+  const animTimerRef = useRef<number | null>(null);
+  const lastFocusKeyRef = useRef<string | null>(null);
 
   const fitDoneRef = useRef(false);
   const panRef = useRef<{
@@ -68,27 +82,68 @@ export function ZoomableCanvas({
   } | null>(null);
   const suppressClickRef = useRef(false);
 
+  const fitRectToView = useCallback(
+    (rectTarget: FocusRect | null, animate = false) => {
+      const vp = viewportRef.current;
+      if (!vp) return;
+      const vpRect = vp.getBoundingClientRect();
+      if (vpRect.width <= 0 || vpRect.height <= 0) return;
+
+      const target = rectTarget || { x: 0, y: 0, width: contentWidth, height: contentHeight };
+      const pad = rectTarget ? 20 : 16;
+      const safeW = Math.max(80, target.width);
+      const safeH = Math.max(80, target.height);
+      const scaleX = (vpRect.width - pad * 2) / safeW;
+      const scaleY = (vpRect.height - pad * 2) / safeH;
+      const maxAutoZoom = rectTarget ? 2.2 : 1;
+      const nextZoom = clampZoom(Math.min(maxAutoZoom, Math.min(scaleX, scaleY)));
+      const centerX = target.x + target.width / 2;
+      const centerY = target.y + target.height / 2;
+      const nextX = vpRect.width / 2 - centerX * nextZoom;
+      const nextY = vpRect.height / 2 - centerY * nextZoom;
+
+      if (animate) {
+        if (animTimerRef.current) window.clearTimeout(animTimerRef.current);
+        setAnimating(true);
+        animTimerRef.current = window.setTimeout(() => setAnimating(false), 320);
+      } else {
+        setAnimating(false);
+      }
+
+      setZoom(nextZoom);
+      setOffset({ x: nextX, y: nextY });
+    },
+    [contentWidth, contentHeight]
+  );
+
   const fitToView = useCallback(() => {
-    const vp = viewportRef.current;
-    if (!vp) return;
-    const rect = vp.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const pad = 20;
-    const scaleX = (rect.width - pad * 2) / contentWidth;
-    const scaleY = (rect.height - pad * 2) / contentHeight;
-    const nextZoom = clampZoom(Math.min(1, Math.min(scaleX, scaleY)));
-    const nextX = (rect.width - contentWidth * nextZoom) / 2;
-    const nextY = (rect.height - contentHeight * nextZoom) / 2;
-    setZoom(nextZoom);
-    setOffset({ x: nextX, y: nextY });
-  }, [contentWidth, contentHeight]);
+    fitRectToView(focusRect, true);
+  }, [fitRectToView, focusRect]);
+
+  const fitFullMap = useCallback(() => {
+    fitRectToView(null, true);
+  }, [fitRectToView]);
 
   useLayoutEffect(() => {
     if (!fitDoneRef.current) {
-      fitToView();
+      fitRectToView(focusRect, false);
       fitDoneRef.current = true;
+      lastFocusKeyRef.current = focusKey;
     }
-  }, [fitToView]);
+  }, [fitRectToView, focusRect, focusKey]);
+
+  useEffect(() => {
+    if (!fitDoneRef.current) return;
+    if (lastFocusKeyRef.current === focusKey) return;
+    lastFocusKeyRef.current = focusKey;
+    fitRectToView(focusRect, true);
+  }, [focusKey, focusRect, fitRectToView]);
+
+  useEffect(() => {
+    return () => {
+      if (animTimerRef.current) window.clearTimeout(animTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const vp = viewportRef.current;
@@ -268,7 +323,9 @@ export function ZoomableCanvas({
     >
       {/* Transformed map stage */}
       <div
-        className="absolute top-0 left-0 origin-top-left will-change-transform"
+        className={`absolute top-0 left-0 origin-top-left will-change-transform ${
+          animating && !isPanning ? 'transition-transform duration-300 ease-out' : ''
+        }`}
         style={{
           width: contentWidth,
           height: contentHeight,
@@ -311,7 +368,7 @@ export function ZoomableCanvas({
         </button>
         <button
           type="button"
-          onClick={fitToView}
+          onClick={fitFullMap}
           aria-label="Ajustar mapa completo"
           title="Ajustar mapa completo"
           className="w-10 h-10 flex items-center justify-center text-[#57534E] hover:text-[#1C1917] border-l border-[#E5E0D8] hover:bg-[#F3F0EA] active:bg-[#E5E0D8] cursor-pointer"

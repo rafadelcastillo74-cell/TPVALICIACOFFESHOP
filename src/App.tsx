@@ -104,6 +104,17 @@ function TpvWorkspace() {
     setToast(msg);
   }, []);
 
+  const reportSnapshotError = useCallback((err: unknown, op: OperationType, path: string) => {
+    try {
+      handleFirestoreError(err, op, path);
+    } catch (wrapped) {
+      const msg = wrapped instanceof Error ? wrapped.message : String(err);
+      setAuthError((prev) => prev || `Error de permisos o conexión en ${path}.`);
+      setToast('No se pudieron cargar algunos datos de Firebase. Revisa los permisos.');
+      console.error(msg);
+    }
+  }, []);
+
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(''), 3200);
@@ -239,8 +250,9 @@ function TpvWorkspace() {
           avatarColor: nextIsAdmin ? '#9F2B2B' : '#2F6F4E',
         });
         if (nextIsAdmin) {
-          const emails = await fetchAuthorizedEmails().catch(() => []);
-          if (emails.length > 0) setAuthorizedEmails(emails);
+          fetchAuthorizedEmails()
+            .then(setAuthorizedEmails)
+            .catch(() => {});
         }
       },
       () => {
@@ -263,7 +275,7 @@ function TpvWorkspace() {
         (snap) => {
           if (snap.exists()) setVenue(snap.data() as VenueConfig);
         },
-        (err) => handleFirestoreError(err, OperationType.GET, 'config/venue')
+        (err) => reportSnapshotError(err, OperationType.GET, 'config/venue')
       )
     );
 
@@ -273,7 +285,7 @@ function TpvWorkspace() {
         (snap) => {
           if (snap.exists()) setPrinter(snap.data() as PrinterConfig);
         },
-        (err) => handleFirestoreError(err, OperationType.GET, 'config/printer')
+        (err) => reportSnapshotError(err, OperationType.GET, 'config/printer')
       )
     );
 
@@ -283,7 +295,7 @@ function TpvWorkspace() {
         (snap) => {
           if (snap.exists()) setFloorplan(snap.data() as FloorplanConfig);
         },
-        (err) => handleFirestoreError(err, OperationType.GET, 'config/floorplan')
+        (err) => reportSnapshotError(err, OperationType.GET, 'config/floorplan')
       )
     );
 
@@ -291,7 +303,7 @@ function TpvWorkspace() {
       onSnapshot(
         query(collection(db, 'categories'), limit(100)),
         (snap) => setCategories(snap.docs.map((d) => d.data() as Category)),
-        (err) => handleFirestoreError(err, OperationType.LIST, 'categories')
+        (err) => reportSnapshotError(err, OperationType.LIST, 'categories')
       )
     );
 
@@ -299,7 +311,7 @@ function TpvWorkspace() {
       onSnapshot(
         query(collection(db, 'products'), limit(400)),
         (snap) => setProducts(snap.docs.map((d) => d.data() as Product)),
-        (err) => handleFirestoreError(err, OperationType.LIST, 'products')
+        (err) => reportSnapshotError(err, OperationType.LIST, 'products')
       )
     );
 
@@ -307,14 +319,14 @@ function TpvWorkspace() {
       onSnapshot(
         query(collection(db, 'tables'), limit(150)),
         (snap) => setTables(snap.docs.map((d) => d.data() as BarTable)),
-        (err) => handleFirestoreError(err, OperationType.LIST, 'tables')
+        (err) => reportSnapshotError(err, OperationType.LIST, 'tables')
       )
     );
 
     return () => {
       for (const fn of unsubs) fn();
     };
-  }, [authReady, isAuthorized, isInitialized]);
+  }, [authReady, isAuthorized, isInitialized, reportSnapshotError]);
 
   // One-time auto-migration of legacy combined photos / root-relative paths for admins
   useEffect(() => {
@@ -368,7 +380,7 @@ function TpvWorkspace() {
         if (snap.exists()) setActiveOrder(snap.data() as Order);
         else setActiveOrder(null);
       },
-      (err) => handleFirestoreError(err, OperationType.GET, `orders/${activeOrderId}`)
+      (err) => reportSnapshotError(err, OperationType.GET, `orders/${activeOrderId}`)
     );
 
     const unsubItems = onSnapshot(
@@ -377,14 +389,14 @@ function TpvWorkspace() {
         const list = snap.docs.map((d) => d.data() as OrderItem);
         setActiveOrderItems(list);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, `orders/${activeOrderId}/items`)
+      (err) => reportSnapshotError(err, OperationType.LIST, `orders/${activeOrderId}/items`)
     );
 
     return () => {
       unsubOrder();
       unsubItems();
     };
-  }, [authReady, isAuthorized, activeOrderId]);
+  }, [authReady, isAuthorized, activeOrderId, reportSnapshotError]);
 
   const handleSelectTable = async (table: BarTable) => {
     if (!operator) return;

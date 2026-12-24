@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Clock, LayoutGrid, Map as MapIcon, PencilRuler, Users } from 'lucide-react';
-import { ZoomableCanvas } from './ZoomableCanvas';
+import { ZoomableCanvas, type FocusRect } from './ZoomableCanvas';
 import {
   formatMoney,
   ZONE_LABELS,
@@ -61,6 +61,56 @@ export function FloorplanView({
       )
       .sort((a, b) => a.label.localeCompare(b.label, 'es', { numeric: true }));
   }, [tables, zoneFilter, statusFilter]);
+
+  const zoneFocusRect = useMemo<FocusRect | null>(() => {
+    if (zoneFilter === 'all') return null;
+
+    // Focus tightly on the actual visible tables of the selected zone first
+    let boxes: FocusRect[] = filteredTables.map((t) => ({
+      x: t.x,
+      y: t.y,
+      width: t.width,
+      height: t.height,
+    }));
+
+    // Fallback to matching zone label/fixture only when no tables are visible in this filter
+    if (boxes.length === 0) {
+      const elementMatchIds: Record<TableZone, string[]> = {
+        principal: ['el_zone_main'],
+        esquina: ['el_street_right'],
+        terraza: ['el_terrace_zone'],
+        barra: ['el_bar_counter'],
+      };
+
+      for (const el of floorplan.elements) {
+        const labelUpper = (el.label || '').toUpperCase();
+        const matched =
+          elementMatchIds[zoneFilter].includes(el.id) ||
+          (zoneFilter === 'principal' && (labelUpper.includes('SALÓN') || labelUpper.includes('SALON'))) ||
+          (zoneFilter === 'esquina' && (labelUpper.includes('ESQUINA') || labelUpper.includes('CALLE'))) ||
+          (zoneFilter === 'terraza' && labelUpper.includes('TERRAZA')) ||
+          (zoneFilter === 'barra' && el.type === 'bar');
+        if (matched) {
+          boxes.push({ x: el.x, y: el.y, width: el.width, height: el.height });
+        }
+      }
+    }
+
+    if (boxes.length === 0) return null;
+
+    const minX = Math.min(...boxes.map((b) => b.x));
+    const minY = Math.min(...boxes.map((b) => b.y));
+    const maxX = Math.max(...boxes.map((b) => b.x + b.width));
+    const maxY = Math.max(...boxes.map((b) => b.y + b.height));
+
+    const pad = 16;
+    const x = Math.max(0, minX - pad);
+    const y = Math.max(0, minY - pad);
+    const width = Math.min(floorplan.canvasWidth - x, maxX - minX + pad * 2);
+    const height = Math.min(floorplan.canvasHeight - y, maxY - minY + pad * 2);
+
+    return { x, y, width, height };
+  }, [zoneFilter, filteredTables, floorplan.elements, floorplan.canvasWidth, floorplan.canvasHeight]);
 
   const getTableClasses = (table: BarTable) => {
     if (table.status === 'bill_requested') {
@@ -203,6 +253,8 @@ export function FloorplanView({
         <ZoomableCanvas
           contentWidth={floorplan.canvasWidth}
           contentHeight={floorplan.canvasHeight}
+          focusRect={zoneFocusRect}
+          focusKey={`${zoneFilter}_${statusFilter}`}
           className="flex-1 min-h-[340px]"
         >
           {() => (
