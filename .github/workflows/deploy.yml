@@ -2,7 +2,7 @@ name: Publicar TPV en GitHub Pages
 
 on:
   push:
-    branches: ['main']
+    branches: ['main', 'master']
   workflow_dispatch:
 
 permissions:
@@ -30,7 +30,9 @@ jobs:
       - name: Instalar dependencias
         run: npm install --legacy-peer-deps --no-audit --no-fund
       - name: Compilar aplicación
-        run: npm run build
+        env:
+          NODE_ENV: production
+        run: npm run build && touch dist/.nojekyll
       - name: Subir carpeta dist
         uses: actions/upload-pages-artifact@v3
         with:
