@@ -1,0 +1,6 @@
+{
+  "name": "Alicia Coffeeshop TPV",
+  "description": "TPV en la nube con Firebase para Alicia Coffeeshop: plano editable del bar, carta completa con fotos, gestión de camareros, versión móvil y configuración de impresora térmica de tickets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

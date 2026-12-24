@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-alicia-bg: #FAF9F6;
+  --color-alicia-surface: #FFFFFF;
+  --color-alicia-muted: #F3F0EA;
+  --color-alicia-border: #E5E0D8;
+  --color-alicia-ink: #1C1917;
+  --color-alicia-secondary: #57534E;
+  --color-alicia-accent: #9F2B2B;
+  --color-alicia-accent-hover: #832222;
+  --color-alicia-free: #2F6F4E;
+  --color-alicia-occupied: #B45309;
+  --color-alicia-bill: #9F2B2B;
+}
+
+@layer base {
+  html, body {
+    font-family: var(--font-sans);
+    background-color: var(--color-alicia-bg);
+    color: var(--color-alicia-ink);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom thin scrollbars for POS grids */
+.pos-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.pos-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.pos-scroll::-webkit-scrollbar-thumb {
+  background: #D6CFC4;
+  border-radius: 9999px;
+}
+.pos-scroll::-webkit-scrollbar-thumb:hover {
+  background: #B8AEA0;
+}
+
+/* Hide scrollbars cleanly for horizontal touch tab bars */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Thermal Ticket Print Isolation */
+@media print {
+  @page {
+    margin: 0mm;
+    size: auto;
+  }
+
+  html, body {
+    background: #FFFFFF !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #thermal-print-root,
+  #thermal-print-root * {
+    visibility: visible !important;
+  }
+
+  #thermal-print-root {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: var(--ticket-print-width, 80mm) !important;
+    margin: 0 !important;
+    padding: 2mm 3mm !important;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}

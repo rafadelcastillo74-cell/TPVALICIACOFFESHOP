@@ -1,0 +1,294 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Marks a Firebase Auth UID as a verified TPV administrator.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "AuthorizedEmail": {
+      "title": "AuthorizedEmail",
+      "description": "Google account email authorized to connect a terminal to this venue cloud database.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["admin", "staff"] },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "label", "role", "addedBy", "createdAt"]
+    },
+    "StaffPrivate": {
+      "title": "StaffPrivate",
+      "description": "Admin-only staff account including operator passcode viewable and editable by the primary owner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "username": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "role": { "type": "string", "enum": ["admin", "camarero", "barra"] },
+        "passcode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "active": { "type": "boolean" },
+        "avatarColor": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "displayName", "username", "role", "passcode", "active", "avatarColor", "createdAt", "updatedAt"]
+    },
+    "StaffPublic": {
+      "title": "StaffPublic",
+      "description": "Non-sensitive operator profile shown in POS terminal selectors (no passcode).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "username": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "role": { "type": "string", "enum": ["admin", "camarero", "barra"] },
+        "active": { "type": "boolean" },
+        "avatarColor": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "displayName", "username", "role", "active", "avatarColor", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Menu category grouping products in the TPV.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "order": { "type": "number" },
+        "color": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "order", "color", "imageUrl", "active", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Individual sellable food or beverage item with optional variants and extras.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 300 },
+        "price": { "type": "number" },
+        "variants": { "type": "array" },
+        "extras": { "type": "array" },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "station": { "type": "string", "enum": ["barra", "cocina"] },
+        "active": { "type": "boolean" },
+        "taxRate": { "type": "number" },
+        "order": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "categoryId", "name", "description", "price", "variants", "extras", "imageUrl", "station", "active", "taxRate", "order", "updatedAt"]
+    },
+    "Table": {
+      "title": "Table",
+      "description": "Floorplan table with coordinates, shape, and live order summary.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "zone": { "type": "string", "enum": ["principal", "esquina", "terraza", "barra"] },
+        "shape": { "type": "string", "enum": ["round", "rect", "square", "bar_stool"] },
+        "seats": { "type": "number" },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "rotation": { "type": "number" },
+        "status": { "type": "string", "enum": ["free", "occupied", "bill_requested"] },
+        "currentOrderId": { "type": "string", "maxLength": 128 },
+        "currentTotal": { "type": "number" },
+        "currentItemCount": { "type": "number" },
+        "currentGuests": { "type": "number" },
+        "waiterName": { "type": "string", "maxLength": 60 },
+        "openedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "label", "zone", "shape", "seats", "x", "y", "width", "height", "rotation", "status", "currentOrderId", "currentTotal", "currentItemCount", "currentGuests", "waiterName", "openedAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Table or bar order header linking to line items subcollection.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ticketNumber": { "type": "number" },
+        "tableId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tableLabel": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "zone": { "type": "string", "enum": ["principal", "esquina", "terraza", "barra"] },
+        "status": { "type": "string", "enum": ["open", "bill_requested", "paid", "cancelled"] },
+        "waiterId": { "type": "string", "maxLength": 128 },
+        "waiterName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "guests": { "type": "number" },
+        "subtotal": { "type": "number" },
+        "discountPercent": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "itemCount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["", "efectivo", "tarjeta", "mixto"] },
+        "cashAmount": { "type": "number" },
+        "cardAmount": { "type": "number" },
+        "cashReceived": { "type": "number" },
+        "changeDue": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ticketNumber", "tableId", "tableLabel", "zone", "status", "waiterId", "waiterName", "guests", "subtotal", "discountPercent", "discountAmount", "taxAmount", "total", "itemCount", "paymentMethod", "cashAmount", "cardAmount", "cashReceived", "changeDue", "notes", "createdAt", "updatedAt"]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Line item belonging to an Order subcollection.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "variantLabel": { "type": "string", "maxLength": 60 },
+        "extrasLabel": { "type": "string", "maxLength": 160 },
+        "unitPrice": { "type": "number" },
+        "quantity": { "type": "number" },
+        "taxRate": { "type": "number" },
+        "station": { "type": "string", "enum": ["barra", "cocina"] },
+        "notes": { "type": "string", "maxLength": 200 },
+        "sent": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "productId", "name", "variantLabel", "extrasLabel", "unitPrice", "quantity", "taxRate", "station", "notes", "sent", "createdAt", "updatedAt"]
+    },
+    "Ticket": {
+      "title": "Ticket",
+      "description": "Completed receipt record for daily sales reporting and reprints.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ticketNumber": { "type": "number" },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tableLabel": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "zone": { "type": "string", "enum": ["principal", "esquina", "terraza", "barra"] },
+        "waiterName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "paymentMethod": { "type": "string", "enum": ["efectivo", "tarjeta", "mixto"] },
+        "cashAmount": { "type": "number" },
+        "cardAmount": { "type": "number" },
+        "subtotal": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "cashReceived": { "type": "number" },
+        "changeDue": { "type": "number" },
+        "itemCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["paid", "refunded"] },
+        "closedDateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ticketNumber", "orderId", "tableLabel", "zone", "waiterName", "paymentMethod", "cashAmount", "cardAmount", "subtotal", "discountAmount", "taxAmount", "total", "cashReceived", "changeDue", "itemCount", "status", "closedDateKey", "createdAt"]
+    },
+    "VenueConfig": {
+      "title": "VenueConfig",
+      "description": "Venue identity, address, tax, and initialization flags.",
+      "type": "object",
+      "properties": {
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "subtitle": { "type": "string", "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "cif": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 120 },
+        "wifiName": { "type": "string", "maxLength": 60 },
+        "wifiPass": { "type": "string", "maxLength": 60 },
+        "defaultTaxRate": { "type": "number" },
+        "currency": { "type": "string", "minLength": 1, "maxLength": 6 },
+        "initialized": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessName", "subtitle", "address", "phone", "cif", "email", "wifiName", "wifiPass", "defaultTaxRate", "currency", "initialized", "updatedAt"]
+    },
+    "PrinterConfig": {
+      "title": "PrinterConfig",
+      "description": "Thermal ticket printer layout and connection preferences.",
+      "type": "object",
+      "properties": {
+        "connectionMode": { "type": "string", "enum": ["browser", "webusb", "serial", "rawbt"] },
+        "paperWidth": { "type": "string", "enum": ["58mm", "80mm"] },
+        "fontSize": { "type": "string", "enum": ["sm", "md", "lg"] },
+        "lineSpacing": { "type": "number" },
+        "showLogo": { "type": "boolean" },
+        "logoText": { "type": "string", "maxLength": 40 },
+        "headerLines": { "type": "array" },
+        "footerLines": { "type": "array" },
+        "showTable": { "type": "boolean" },
+        "showWaiter": { "type": "boolean" },
+        "showDate": { "type": "boolean" },
+        "showTicketNumber": { "type": "boolean" },
+        "showTaxBreakdown": { "type": "boolean" },
+        "showCif": { "type": "boolean" },
+        "showWifi": { "type": "boolean" },
+        "showQr": { "type": "boolean" },
+        "qrUrl": { "type": "string", "maxLength": 200 },
+        "qrLabel": { "type": "string", "maxLength": 60 },
+        "autoCut": { "type": "boolean" },
+        "openCashDrawer": { "type": "boolean" },
+        "copies": { "type": "number" },
+        "kitchenHeader": { "type": "string", "maxLength": 60 },
+        "customNote": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["connectionMode", "paperWidth", "fontSize", "lineSpacing", "showLogo", "logoText", "headerLines", "footerLines", "showTable", "showWaiter", "showDate", "showTicketNumber", "showTaxBreakdown", "showCif", "showWifi", "showQr", "qrUrl", "qrLabel", "autoCut", "openCashDrawer", "copies", "kitchenHeader", "customNote", "updatedAt"]
+    },
+    "FloorplanConfig": {
+      "title": "FloorplanConfig",
+      "description": "Canvas dimensions, grid, zones, and architectural elements (walls, bar counter, doors, street corner).",
+      "type": "object",
+      "properties": {
+        "canvasWidth": { "type": "number" },
+        "canvasHeight": { "type": "number" },
+        "showGrid": { "type": "boolean" },
+        "gridSize": { "type": "number" },
+        "elements": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["canvasWidth", "canvasHeight", "showGrid", "gridSize", "elements", "updatedAt"]
+    },
+    "CounterConfig": {
+      "title": "CounterConfig",
+      "description": "Monotonic ticket sequence counter.",
+      "type": "object",
+      "properties": {
+        "nextTicketNumber": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nextTicketNumber", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": { "schema": { "$ref": "#/entities/AdminMarker" }, "description": "Admin UIDs" },
+    "/authorizedEmails/{email}": { "schema": { "$ref": "#/entities/AuthorizedEmail" }, "description": "Approved Google terminal emails" },
+    "/staff/{staffId}": { "schema": { "$ref": "#/entities/StaffPrivate" }, "description": "Admin-only staff credentials" },
+    "/staffPublic/{staffId}": { "schema": { "$ref": "#/entities/StaffPublic" }, "description": "Public operator selector profiles without passcodes" },
+    "/categories/{categoryId}": { "schema": { "$ref": "#/entities/Category" }, "description": "Menu categories" },
+    "/products/{productId}": { "schema": { "$ref": "#/entities/Product" }, "description": "Menu products" },
+    "/tables/{tableId}": { "schema": { "$ref": "#/entities/Table" }, "description": "Floorplan tables and live state" },
+    "/orders/{orderId}": { "schema": { "$ref": "#/entities/Order" }, "description": "Orders" },
+    "/orders/{orderId}/items/{itemId}": { "schema": { "$ref": "#/entities/OrderItem" }, "description": "Order line items" },
+    "/tickets/{ticketId}": { "schema": { "$ref": "#/entities/Ticket" }, "description": "Closed receipts ledger" },
+    "/config/venue": { "schema": { "$ref": "#/entities/VenueConfig" }, "description": "Venue configuration" },
+    "/config/printer": { "schema": { "$ref": "#/entities/PrinterConfig" }, "description": "Thermal printer configuration" },
+    "/config/floorplan": { "schema": { "$ref": "#/entities/FloorplanConfig" }, "description": "Floorplan geometry and architectural fixtures" },
+    "/config/counters": { "schema": { "$ref": "#/entities/CounterConfig" }, "description": "Ticket numbering counter" }
+  }
+}
