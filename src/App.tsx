@@ -528,7 +528,7 @@ function TpvWorkspace() {
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 min-h-0 px-4 lg:px-6 pt-4 pb-16 lg:pb-4 overflow-hidden flex flex-col">
+      <main className="flex-1 min-h-0 px-3 lg:px-5 pt-2 pb-16 lg:pb-3 overflow-hidden flex flex-col">
         {activeTab === 'mesas' && (
           <FloorplanView
             tables={tables}

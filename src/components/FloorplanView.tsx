@@ -37,9 +37,7 @@ export function FloorplanView({
 }: FloorplanViewProps) {
   const [zoneFilter, setZoneFilter] = useState<'all' | TableZone>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'free' | 'busy'>('all');
-  const [viewMode, setViewMode] = useState<'map' | 'grid'>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 900 ? 'grid' : 'map'
-  );
+  const [viewMode, setViewMode] = useState<'map' | 'grid'>('map');
 
   const stats = useMemo(() => {
     const free = tables.filter((t) => t.status === 'free').length;
@@ -131,121 +129,123 @@ export function FloorplanView({
   return (
     <div className="flex flex-col h-full">
       {/* Compact summary & toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-[#E5E0D8]">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[#57534E]">Libres</span>
-            <span className="font-mono-tabular font-semibold text-[#2F6F4E]">{stats.free}</span>
+      <div className="flex flex-col gap-1.5 pb-2 border-b border-[#E5E0D8]">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs">
+            <div className="flex items-center gap-1">
+              <span className="text-[#57534E]">Libres</span>
+              <span className="font-mono-tabular font-semibold text-[#2F6F4E]">{stats.free}</span>
+            </div>
+            <span className="text-[#D6CFC4]" aria-hidden="true">·</span>
+            <div className="flex items-center gap-1">
+              <span className="text-[#57534E]">Ocupadas</span>
+              <span className="font-mono-tabular font-semibold text-[#B45309]">{stats.occupied}</span>
+            </div>
+            <span className="text-[#D6CFC4]" aria-hidden="true">·</span>
+            <div className="flex items-center gap-1">
+              <span className="text-[#57534E]">Cuenta</span>
+              <span className="font-mono-tabular font-semibold text-[#9F2B2B]">{stats.bill}</span>
+            </div>
+            <span className="text-[#D6CFC4]" aria-hidden="true">·</span>
+            <div className="flex items-center gap-1">
+              <span className="text-[#57534E]">En mesas</span>
+              <span className="font-mono-tabular font-semibold text-[#1C1917]">
+                {formatMoney(stats.totalPending, currency)}
+              </span>
+            </div>
           </div>
-          <span className="text-[#D6CFC4]" aria-hidden="true">·</span>
-          <div className="flex items-center gap-1.5">
-            <span className="text-[#57534E]">Ocupadas</span>
-            <span className="font-mono-tabular font-semibold text-[#B45309]">{stats.occupied}</span>
-          </div>
-          <span className="text-[#D6CFC4]" aria-hidden="true">·</span>
-          <div className="flex items-center gap-1.5">
-            <span className="text-[#57534E]">Cuenta pedida</span>
-            <span className="font-mono-tabular font-semibold text-[#9F2B2B]">{stats.bill}</span>
-          </div>
-          <span className="text-[#D6CFC4]" aria-hidden="true">·</span>
-          <div className="flex items-center gap-1.5">
-            <span className="text-[#57534E]">En mesas</span>
-            <span className="font-mono-tabular font-semibold text-[#1C1917]">
-              {formatMoney(stats.totalPending, currency)}
-            </span>
-          </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Status segmented filter */}
-          <div className="flex items-center p-1 bg-[#F3F0EA] rounded-lg">
-            {(
-              [
-                ['all', 'Todas'],
-                ['busy', 'Abiertas'],
-                ['free', 'Libres'],
-              ] as const
-            ).map(([key, label]) => (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Status segmented filter */}
+            <div className="flex items-center p-0.5 bg-[#F3F0EA] rounded-lg">
+              {(
+                [
+                  ['all', 'Todas'],
+                  ['busy', 'Abiertas'],
+                  ['free', 'Libres'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setStatusFilter(key)}
+                  className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    statusFilter === key
+                      ? 'bg-white text-[#1C1917]'
+                      : 'text-[#57534E] hover:text-[#1C1917]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/* View mode toggle */}
+            <div className="flex items-center p-0.5 bg-[#F3F0EA] rounded-lg">
               <button
-                key={key}
                 type="button"
-                onClick={() => setStatusFilter(key)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  statusFilter === key
+                onClick={() => setViewMode('map')}
+                className={`px-2 py-1 text-[11px] font-medium rounded-md flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  viewMode === 'map'
                     ? 'bg-white text-[#1C1917]'
                     : 'text-[#57534E] hover:text-[#1C1917]'
                 }`}
               >
-                {label}
+                <MapIcon className="w-3 h-3" />
+                Plano
               </button>
-            ))}
-          </div>
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                className={`px-2 py-1 text-[11px] font-medium rounded-md flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  viewMode === 'grid'
+                    ? 'bg-white text-[#1C1917]'
+                    : 'text-[#57534E] hover:text-[#1C1917]'
+                }`}
+              >
+                <LayoutGrid className="w-3 h-3" />
+                Lista
+              </button>
+            </div>
 
-          {/* View mode toggle */}
-          <div className="flex items-center p-1 bg-[#F3F0EA] rounded-lg">
-            <button
-              type="button"
-              onClick={() => setViewMode('map')}
-              className={`px-2.5 py-1.5 text-xs font-medium rounded-md flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                viewMode === 'map'
-                  ? 'bg-white text-[#1C1917]'
-                  : 'text-[#57534E] hover:text-[#1C1917]'
-              }`}
-            >
-              <MapIcon className="w-3.5 h-3.5" />
-              Plano
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('grid')}
-              className={`px-2.5 py-1.5 text-xs font-medium rounded-md flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                viewMode === 'grid'
-                  ? 'bg-white text-[#1C1917]'
-                  : 'text-[#57534E] hover:text-[#1C1917]'
-              }`}
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              Lista
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={onOpenEditor}
+                className="px-2.5 py-1 text-[11px] font-medium border border-[#E5E0D8] bg-white hover:bg-[#F3F0EA] text-[#1C1917] rounded-lg inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <PencilRuler className="w-3 h-3" />
+                Editar plano
+              </button>
+            )}
           </div>
-
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={onOpenEditor}
-              className="px-3.5 py-2 text-xs font-medium border border-[#E5E0D8] bg-white hover:bg-[#F3F0EA] text-[#1C1917] rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <PencilRuler className="w-3.5 h-3.5" />
-              Editar plano
-            </button>
-          )}
         </div>
-      </div>
 
-      {/* Zone filter strip */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-3">
-        {(
-          [
-            ['all', 'Todas las zonas'],
-            ['principal', 'Salón principal'],
-            ['esquina', 'Esquina a calle'],
-            ['terraza', 'Terraza derecha'],
-            ['barra', 'Barra'],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setZoneFilter(key)}
-            className={`px-3.5 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[36px] ${
-              zoneFilter === key
-                ? 'bg-[#1C1917] text-white border-[#1C1917]'
-                : 'bg-white text-[#57534E] border-[#E5E0D8] hover:text-[#1C1917]'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+        {/* Zone filter strip — all buttons visible without horizontal scrolling */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          {(
+            [
+              ['all', 'Todas'],
+              ['principal', 'Salón principal'],
+              ['esquina', 'Esquina'],
+              ['terraza', 'Terraza'],
+              ['barra', 'Barra'],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setZoneFilter(key)}
+              className={`px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[30px] ${
+                zoneFilter === key
+                  ? 'bg-[#1C1917] text-white border-[#1C1917]'
+                  : 'bg-white text-[#57534E] border-[#E5E0D8] hover:text-[#1C1917]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Interactive Floorplan View */}
@@ -255,7 +255,7 @@ export function FloorplanView({
           contentHeight={floorplan.canvasHeight}
           focusRect={zoneFocusRect}
           focusKey={`${zoneFilter}_${statusFilter}`}
-          className="flex-1 min-h-[340px]"
+          className="flex-1 min-h-[380px] mt-2"
         >
           {() => (
             <div
