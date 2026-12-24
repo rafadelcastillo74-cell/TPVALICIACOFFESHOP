@@ -63,6 +63,17 @@ service cloud.firestore {
       return val is list && val.size() <= maxSize;
     }
 
+    function isValidImageUrl(url) {
+      return url is string && (
+        url.size() <= 600 ||
+        (url.size() <= 100000 && (
+          url[0:23] == 'data:image/jpeg;base64,' ||
+          url[0:23] == 'data:image/webp;base64,' ||
+          url[0:22] == 'data:image/png;base64,'
+        ))
+      );
+    }
+
     function isValidAdminMarker(data) {
       return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
         data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
@@ -115,7 +126,7 @@ service cloud.firestore {
         data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
         data.order is number && data.order >= 0 && data.order <= 1000 &&
         data.color is string && data.color.size() >= 4 && data.color.size() <= 20 &&
-        data.imageUrl is string && data.imageUrl.size() <= 600 &&
+        isValidImageUrl(data.imageUrl) &&
         data.active is bool &&
         data.updatedAt == request.time;
     }
@@ -132,7 +143,7 @@ service cloud.firestore {
         (data.variants.size() == 0 || data.variants[0] is map) &&
         isOptionalBoundedList(data.extras, 10) &&
         (data.extras.size() == 0 || data.extras[0] is map) &&
-        data.imageUrl is string && data.imageUrl.size() <= 600 &&
+        isValidImageUrl(data.imageUrl) &&
         data.station in ['barra', 'cocina'] &&
         data.active is bool &&
         data.taxRate is number && data.taxRate >= 0 && data.taxRate <= 50 &&

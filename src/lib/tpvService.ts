@@ -21,6 +21,7 @@ import {
   DEFAULT_VENUE_CONFIG,
   LEGACY_COMBINED_IMAGES,
 } from '../data/aliciaSeed';
+import { sanitizeImageUrlForFirestore } from './imageUpload';
 import type {
   AuthorizedEmailRecord,
   BarTable,
@@ -244,7 +245,7 @@ export async function saveCategory(cat: Category): Promise<void> {
       name: clampStr(cat.name, 60),
       order: Math.max(0, Math.min(1000, cat.order)),
       color: clampStr(cat.color || '#6B4423', 20),
-      imageUrl: clampStr(cat.imageUrl, 600),
+      imageUrl: sanitizeImageUrlForFirestore(cat.imageUrl),
       active: Boolean(cat.active),
       updatedAt: serverTimestamp(),
     });
@@ -277,7 +278,7 @@ export async function saveProduct(prod: Product): Promise<void> {
         label: clampStr(e.label, 40),
         price: round2(Math.max(0, e.price)),
       })),
-      imageUrl: clampStr(prod.imageUrl, 600),
+      imageUrl: sanitizeImageUrlForFirestore(prod.imageUrl),
       station: prod.station,
       active: Boolean(prod.active),
       taxRate: Math.max(0, Math.min(50, prod.taxRate)),

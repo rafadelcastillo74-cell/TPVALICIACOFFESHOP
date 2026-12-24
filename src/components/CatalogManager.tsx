@@ -1,6 +1,11 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Camera, Pencil, Plus, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react';
 import { STUDIO_IMAGE_OPTIONS } from '../data/aliciaSeed';
+import {
+  compressImageFileToDataUrl,
+  estimateDataUrlSizeKb,
+  isDataImageUrl,
+} from '../lib/imageUpload';
 import {
   deleteCategoryDoc,
   deleteProductDoc,
@@ -23,6 +28,152 @@ interface CatalogManagerProps {
   products: Product[];
   currency: string;
   onNotify: (msg: string) => void;
+}
+
+interface PhotoPickerSectionProps {
+  label: string;
+  value: string;
+  onChange: (url: string) => void;
+  onNotify: (msg: string) => void;
+  showUrlInput?: boolean;
+  gridMaxHeightClass?: string;
+}
+
+function PhotoPickerSection({
+  label,
+  value,
+  onChange,
+  onNotify,
+  showUrlInput = true,
+  gridMaxHeightClass = 'max-h-48',
+}: PhotoPickerSectionProps) {
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const [processing, setProcessing] = useState(false);
+
+  const isCustomUpload = isDataImageUrl(value);
+  const sizeKb = isCustomUpload ? estimateDataUrlSizeKb(value) : 0;
+
+  const handleFileSelected = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Reset input so selecting the same file again still triggers onChange
+    e.target.value = '';
+    if (!file) return;
+
+    setProcessing(true);
+    try {
+      const compressed = await compressImageFileToDataUrl(file);
+      onChange(compressed);
+      onNotify(`Foto lista (${estimateDataUrlSizeKb(compressed)} KB). Pulsa guardar para aplicarla.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo procesar la foto.';
+      onNotify(msg);
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  return (
+    <div className="text-xs space-y-2">
+      <label className="block text-[#57534E] font-medium">{label}</label>
+
+      {/* Current preview + upload/camera actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 p-2.5 rounded-xl bg-[#FAF9F6] border border-[#E5E0D8]">
+        <div className="w-20 h-[60px] rounded-lg overflow-hidden bg-[#ECE8E1] border border-[#E5E0D8] shrink-0">
+          {value ? (
+            <img
+              src={value}
+              alt={label}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
+          ) : null}
+        </div>
+
+        <div className="flex-1 min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              disabled={processing}
+              onClick={() => galleryInputRef.current?.click()}
+              className="min-h-[34px] px-2.5 text-[11px] font-medium bg-white border border-[#D6CFC4] hover:border-[#1C1917] text-[#1C1917] rounded-lg inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              {processing ? 'Procesando...' : 'Subir de galería'}
+            </button>
+            <button
+              type="button"
+              disabled={processing}
+              onClick={() => cameraInputRef.current?.click()}
+              className="min-h-[34px] px-2.5 text-[11px] font-medium bg-[#1C1917] hover:bg-[#332E2A] text-white rounded-lg inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              Hacer foto
+            </button>
+          </div>
+
+          <div className="text-[10px] text-[#78716C]">
+            {isCustomUpload
+              ? `Foto propia optimizada (${sizeKb} KB). Pulsa guardar para sincronizar.`
+              : 'Sube una foto desde el móvil/PC o elige una de abajo.'}
+          </div>
+        </div>
+
+        <input
+          ref={galleryInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleFileSelected}
+          className="hidden"
+        />
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={handleFileSelected}
+          className="hidden"
+        />
+      </div>
+
+      {/* Studio presets */}
+      <div className={`grid grid-cols-3 sm:grid-cols-5 gap-2 overflow-y-auto pr-1 ${gridMaxHeightClass}`}>
+        {STUDIO_IMAGE_OPTIONS.map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => onChange(opt.url)}
+            className={`rounded-lg overflow-hidden border-2 cursor-pointer text-left bg-[#FAF9F6] ${
+              value === opt.url ? 'border-[#9F2B2B]' : 'border-[#E5E0D8]/60 hover:border-[#78716C]'
+            }`}
+            title={opt.label}
+          >
+            <div className="aspect-[4/3] w-full overflow-hidden">
+              <img src={opt.url} alt={opt.label} className="w-full h-full object-cover" />
+            </div>
+            <div className="px-1 py-0.5 text-[9px] leading-tight text-[#57534E] truncate">
+              {opt.label}
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {showUrlInput && (
+        <input
+          type="text"
+          maxLength={600}
+          value={isCustomUpload ? '' : value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={
+            isCustomUpload
+              ? 'Foto propia seleccionada (pega aquí una URL si prefieres cambiarla)'
+              : 'O pega una URL de imagen (https://...)'
+          }
+          className="w-full h-9 px-3 border border-[#E5E0D8] rounded-lg text-xs"
+        />
+      )}
+    </div>
+  );
 }
 
 export function CatalogManager({
@@ -126,6 +277,9 @@ export function CatalogManager({
       });
       setProdModalOpen(false);
       onNotify(editingProduct ? 'Producto actualizado.' : 'Producto añadido a la carta.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo guardar el producto.';
+      onNotify(msg);
     } finally {
       setSaving(false);
     }
@@ -164,6 +318,9 @@ export function CatalogManager({
       });
       setCatModalOpen(false);
       onNotify(editingCat ? 'Categoría actualizada.' : 'Categoría creada.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo guardar la categoría.';
+      onNotify(msg);
     } finally {
       setSaving(false);
     }
@@ -203,10 +360,11 @@ export function CatalogManager({
             type="button"
             disabled={syncingPhotos}
             onClick={handleSyncPhotos}
+            title="Restaura las fotos originales por defecto en los productos y categorías"
             className="min-h-[40px] px-3.5 text-xs font-medium bg-white border border-[#E5E0D8] hover:bg-[#F3F0EA] disabled:opacity-60 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncingPhotos ? 'animate-spin' : ''}`} />
-            {syncingPhotos ? 'Actualizando...' : 'Actualizar fotos'}
+            {syncingPhotos ? 'Restaurando...' : 'Restaurar fotos'}
           </button>
           <button
             type="button"
@@ -454,38 +612,15 @@ export function CatalogManager({
               </div>
             </div>
 
-            {/* Studio photo picker */}
-            <div className="text-xs">
-              <label className="block text-[#57534E] mb-1.5">Foto del producto</label>
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-2 max-h-52 overflow-y-auto pr-1">
-                {STUDIO_IMAGE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setPImg(opt.url)}
-                    className={`rounded-lg overflow-hidden border-2 cursor-pointer text-left bg-[#FAF9F6] ${
-                      pImg === opt.url ? 'border-[#9F2B2B]' : 'border-[#E5E0D8]/60 hover:border-[#78716C]'
-                    }`}
-                    title={opt.label}
-                  >
-                    <div className="aspect-[4/3] w-full overflow-hidden">
-                      <img src={opt.url} alt={opt.label} className="w-full h-full object-cover" />
-                    </div>
-                    <div className="px-1 py-0.5 text-[9px] leading-tight text-[#57534E] truncate">
-                      {opt.label}
-                    </div>
-                  </button>
-                ))}
-              </div>
-              <input
-                type="text"
-                maxLength={600}
-                value={pImg}
-                onChange={(e) => setPImg(e.target.value)}
-                placeholder="O pega una URL de imagen (https://...)"
-                className="w-full h-9 px-3 border border-[#E5E0D8] rounded-lg text-xs"
-              />
-            </div>
+            {/* Photo uploader + Studio picker */}
+            <PhotoPickerSection
+              label="Foto del producto"
+              value={pImg}
+              onChange={setPImg}
+              onNotify={onNotify}
+              showUrlInput
+              gridMaxHeightClass="max-h-44"
+            />
 
             {/* Variants */}
             <div className="text-xs space-y-2">
@@ -669,29 +804,14 @@ export function CatalogManager({
                   />
                 </div>
               </div>
-              <div>
-                <label className="block text-[#57534E] mb-1.5">Imagen por defecto</label>
-                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 max-h-48 overflow-y-auto pr-1">
-                  {STUDIO_IMAGE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setCImg(opt.url)}
-                      className={`rounded-lg overflow-hidden border-2 cursor-pointer text-left bg-[#FAF9F6] ${
-                        cImg === opt.url ? 'border-[#9F2B2B]' : 'border-[#E5E0D8]/60 hover:border-[#78716C]'
-                      }`}
-                      title={opt.label}
-                    >
-                      <div className="aspect-[4/3] w-full overflow-hidden">
-                        <img src={opt.url} alt={opt.label} className="w-full h-full object-cover" />
-                      </div>
-                      <div className="px-1 py-0.5 text-[9px] leading-tight text-[#57534E] truncate">
-                        {opt.label}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <PhotoPickerSection
+                label="Imagen por defecto"
+                value={cImg}
+                onChange={setCImg}
+                onNotify={onNotify}
+                showUrlInput={false}
+                gridMaxHeightClass="max-h-40"
+              />
             </div>
 
             <div className="flex gap-2 pt-2">
