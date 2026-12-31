@@ -25,7 +25,9 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { FloorplanEditor } from './components/FloorplanEditor';
 import { FloorplanView } from './components/FloorplanView';
 import { LoginView } from './components/LoginView';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { PosOrderView } from './components/PosOrderView';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { SettingsView } from './components/SettingsView';
 import { StaffManager } from './components/StaffManager';
 import {
@@ -567,24 +569,27 @@ function TpvWorkspace() {
           })}
         </nav>
 
-        <button
-          type="button"
-          onClick={() => {
-            setSelectedTableId('');
-            void signOutFirebase();
-          }}
-          title={`Cerrar sesión (${firebaseUser.email || operator.displayName})`}
-          className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-[#1C1917] bg-[#F3F0EA] hover:bg-[#E5E0D8] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <span
-            className="w-5 h-5 rounded-full text-white text-[10px] font-semibold flex items-center justify-center"
-            style={{ backgroundColor: operator.avatarColor || '#1C1917' }}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <PWAInstallButton compact />
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedTableId('');
+              void signOutFirebase();
+            }}
+            title={`Cerrar sesión (${firebaseUser.email || operator.displayName})`}
+            className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-[#1C1917] bg-[#F3F0EA] hover:bg-[#E5E0D8] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {operator.displayName.slice(0, 1).toUpperCase()}
-          </span>
-          <span className="max-w-[90px] truncate">{operator.displayName}</span>
-          <LogOut className="w-3.5 h-3.5 text-[#57534E]" />
-        </button>
+            <span
+              className="w-5 h-5 rounded-full text-white text-[10px] font-semibold flex items-center justify-center"
+              style={{ backgroundColor: operator.avatarColor || '#1C1917' }}
+            >
+              {operator.displayName.slice(0, 1).toUpperCase()}
+            </span>
+            <span className="max-w-[90px] truncate">{operator.displayName}</span>
+            <LogOut className="w-3.5 h-3.5 text-[#57534E]" />
+          </button>
+        </div>
       </header>
 
       {/* Main Content Area */}
@@ -753,6 +758,9 @@ function TpvWorkspace() {
           <span>{toast}</span>
         </div>
       )}
+
+      {/* Offline Status Pill */}
+      <OfflineIndicator />
     </div>
   );
 }

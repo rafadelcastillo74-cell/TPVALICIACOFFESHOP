@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import { Eye, EyeOff, LogOut, ShieldCheck } from 'lucide-react';
 import { AliciaLogo } from './AliciaLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 import { signInWithGoogle, signOutFirebase } from '../lib/firebase';
 import { initializeVenueAndAdmin } from '../lib/tpvService';
 import type { StaffMemberPublic } from '../types/tpv';
@@ -87,15 +88,20 @@ export function LoginView({
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#1C1917] via-[#1C1917]/65 to-[#1C1917]/40" />
 
-          <div className="relative z-10">
-            <div className="inline-flex items-center gap-2.5">
-              <span className="font-display text-3xl font-semibold tracking-tight text-white">
+          <div className="relative z-10 flex items-center gap-3">
+            <img
+              src="./pwa-192x192.png"
+              alt="Icono Comandero"
+              className="w-12 h-12 rounded-xl shadow-md border border-white/20 shrink-0"
+            />
+            <div>
+              <span className="font-display text-3xl font-semibold tracking-tight text-white leading-none block">
                 Alicia
               </span>
+              <p className="text-xs tracking-[0.18em] text-white/75 mt-1 uppercase">
+                Coffeeshop · Comandero
+              </p>
             </div>
-            <p className="text-xs tracking-[0.18em] text-white/75 mt-1 uppercase">
-              Coffeeshop · Since 2004
-            </p>
           </div>
 
           <div className="relative z-10 space-y-2 mt-8 lg:mt-0">
@@ -141,6 +147,8 @@ export function LoginView({
                 <ShieldCheck className="w-4 h-4" />
                 {googleBusy ? 'Conectando...' : 'Continuar con Google'}
               </button>
+
+              <PWAInstallButton />
 
               <p className="text-[11px] text-[#78716C] leading-relaxed">
                 Cada empleado usa su propio Gmail y contraseña de Google. Solo las cuentas añadidas en <strong>Equipo</strong> por un administrador pueden acceder a los datos del bar.
