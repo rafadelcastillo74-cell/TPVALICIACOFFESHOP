@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Clock, LayoutGrid, Map as MapIcon, PencilRuler, Users } from 'lucide-react';
+import { ChevronDown, Clock, LayoutGrid, Map as MapIcon, PencilRuler, Users } from 'lucide-react';
 import { ZoomableCanvas, type FocusRect } from './ZoomableCanvas';
 import {
-  formatMoney,
   ZONE_LABELS,
   type BarTable,
   type FloorplanConfig,
@@ -12,7 +11,6 @@ import {
 interface FloorplanViewProps {
   tables: BarTable[];
   floorplan: FloorplanConfig;
-  currency: string;
   isAdmin: boolean;
   onSelectTable: (table: BarTable) => void;
   onOpenEditor: () => void;
@@ -30,7 +28,6 @@ function getElapsedMinutes(iso?: string): string {
 export function FloorplanView({
   tables,
   floorplan,
-  currency,
   isAdmin,
   onSelectTable,
   onOpenEditor,
@@ -41,10 +38,8 @@ export function FloorplanView({
 
   const stats = useMemo(() => {
     const free = tables.filter((t) => t.status === 'free').length;
-    const occupied = tables.filter((t) => t.status === 'occupied').length;
-    const bill = tables.filter((t) => t.status === 'bill_requested').length;
-    const totalPending = tables.reduce((sum, t) => sum + (t.currentTotal || 0), 0);
-    return { free, occupied, bill, totalPending };
+    const occupied = tables.filter((t) => t.status !== 'free').length;
+    return { free, occupied };
   }, [tables]);
 
   const filteredTables = useMemo(() => {
@@ -111,140 +106,129 @@ export function FloorplanView({
   }, [zoneFilter, filteredTables, floorplan.elements, floorplan.canvasWidth, floorplan.canvasHeight]);
 
   const getTableClasses = (table: BarTable) => {
-    if (table.status === 'bill_requested') {
-      return 'bg-[#9F2B2B] border-[#7F1D1D] text-white hover:bg-[#8B2424]';
-    }
-    if (table.status === 'occupied') {
+    if (table.status !== 'free') {
       return 'bg-[#FEF3C7] border-[#D97706] text-[#1C1917] hover:bg-[#FDE68A]';
     }
     return 'bg-white border-[#C9C2B6] text-[#1C1917] hover:border-[#2F6F4E] hover:bg-[#F2F7F4]';
   };
 
   const getStatusLabel = (status: BarTable['status']) => {
-    if (status === 'bill_requested') return 'Cuenta';
-    if (status === 'occupied') return 'Ocupada';
+    if (status !== 'free') return 'Ocupada';
     return 'Libre';
   };
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Compact summary & toolbar */}
-      <div className="flex flex-col gap-1.5 pb-2 border-b border-[#E5E0D8]">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs">
-            <div className="flex items-center gap-1">
-              <span className="text-[#57534E]">Libres</span>
-              <span className="font-mono-tabular font-semibold text-[#2F6F4E]">{stats.free}</span>
-            </div>
-            <span className="text-[#D6CFC4]" aria-hidden="true">·</span>
-            <div className="flex items-center gap-1">
-              <span className="text-[#57534E]">Ocupadas</span>
-              <span className="font-mono-tabular font-semibold text-[#B45309]">{stats.occupied}</span>
-            </div>
-            <span className="text-[#D6CFC4]" aria-hidden="true">·</span>
-            <div className="flex items-center gap-1">
-              <span className="text-[#57534E]">Cuenta</span>
-              <span className="font-mono-tabular font-semibold text-[#9F2B2B]">{stats.bill}</span>
-            </div>
-            <span className="text-[#D6CFC4]" aria-hidden="true">·</span>
-            <div className="flex items-center gap-1">
-              <span className="text-[#57534E]">En mesas</span>
-              <span className="font-mono-tabular font-semibold text-[#1C1917]">
-                {formatMoney(stats.totalPending, currency)}
-              </span>
-            </div>
+    <div className="flex flex-col h-full min-h-0">
+      {/* Single-row compact toolbar with dropdown filters */}
+      <div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-[#E5E0D8] shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          {/* Zone dropdown */}
+          <div className="relative min-w-0 flex-1 sm:flex-none">
+            <select
+              aria-label="Filtrar por zona"
+              value={zoneFilter}
+              onChange={(e) => setZoneFilter(e.target.value as 'all' | TableZone)}
+              className="w-full sm:w-auto h-9 pl-2.5 pr-7 text-xs font-semibold text-[#1C1917] bg-white border border-[#D6CFC4] rounded-lg appearance-none cursor-pointer focus:outline-none focus:border-[#1C1917] truncate"
+            >
+              <option value="all">Todas zonas</option>
+              <option value="principal">Salón principal</option>
+              <option value="esquina">Esquina</option>
+              <option value="terraza">Terraza</option>
+              <option value="barra">Barra</option>
+            </select>
+            <ChevronDown className="w-3.5 h-3.5 text-[#57534E] pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {/* Status segmented filter */}
-            <div className="flex items-center p-0.5 bg-[#F3F0EA] rounded-lg">
-              {(
-                [
-                  ['all', 'Todas'],
-                  ['busy', 'Abiertas'],
-                  ['free', 'Libres'],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setStatusFilter(key)}
-                  className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    statusFilter === key
-                      ? 'bg-white text-[#1C1917]'
-                      : 'text-[#57534E] hover:text-[#1C1917]'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+          {/* Status dropdown */}
+          <div className="relative shrink-0">
+            <select
+              aria-label="Filtrar por estado"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as 'all' | 'free' | 'busy')}
+              className="h-9 pl-2.5 pr-7 text-xs font-semibold text-[#1C1917] bg-white border border-[#D6CFC4] rounded-lg appearance-none cursor-pointer focus:outline-none focus:border-[#1C1917]"
+            >
+              <option value="all">Todas ({tables.length})</option>
+              <option value="busy">Ocup. ({stats.occupied})</option>
+              <option value="free">Libres ({stats.free})</option>
+            </select>
+            <ChevronDown className="w-3.5 h-3.5 text-[#57534E] pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+          </div>
 
-            {/* View mode toggle */}
-            <div className="flex items-center p-0.5 bg-[#F3F0EA] rounded-lg">
-              <button
-                type="button"
-                onClick={() => setViewMode('map')}
-                className={`px-2 py-1 text-[11px] font-medium rounded-md flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  viewMode === 'map'
-                    ? 'bg-white text-[#1C1917]'
-                    : 'text-[#57534E] hover:text-[#1C1917]'
-                }`}
-              >
-                <MapIcon className="w-3 h-3" />
-                Plano
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                className={`px-2 py-1 text-[11px] font-medium rounded-md flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  viewMode === 'grid'
-                    ? 'bg-white text-[#1C1917]'
-                    : 'text-[#57534E] hover:text-[#1C1917]'
-                }`}
-              >
-                <LayoutGrid className="w-3 h-3" />
-                Lista
-              </button>
-            </div>
-
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={onOpenEditor}
-                className="px-2.5 py-1 text-[11px] font-medium border border-[#E5E0D8] bg-white hover:bg-[#F3F0EA] text-[#1C1917] rounded-lg inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <PencilRuler className="w-3 h-3" />
-                Editar plano
-              </button>
-            )}
+          {/* Inline compact counters on wider screens */}
+          <div className="hidden md:flex items-center gap-2 text-xs pl-1 whitespace-nowrap">
+            <span>
+              <span className="text-[#57534E]">Libres </span>
+              <span className="font-mono-tabular font-semibold text-[#2F6F4E]">{stats.free}</span>
+            </span>
+            <span className="text-[#D6CFC4]" aria-hidden="true">·</span>
+            <span>
+              <span className="text-[#57534E]">Ocupadas </span>
+              <span className="font-mono-tabular font-semibold text-[#B45309]">{stats.occupied}</span>
+            </span>
           </div>
         </div>
 
-        {/* Zone filter strip — all buttons visible without horizontal scrolling */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          {(
-            [
-              ['all', 'Todas'],
-              ['principal', 'Salón principal'],
-              ['esquina', 'Esquina'],
-              ['terraza', 'Terraza'],
-              ['barra', 'Barra'],
-            ] as const
-          ).map(([key, label]) => (
+        <div className="flex items-center gap-1 shrink-0">
+          {/* Single view toggle button on mobile, segmented on desktop */}
+          <button
+            type="button"
+            onClick={() => setViewMode((m) => (m === 'map' ? 'grid' : 'map'))}
+            aria-label={viewMode === 'map' ? 'Cambiar a lista' : 'Cambiar a plano'}
+            title={viewMode === 'map' ? 'Ver lista' : 'Ver plano'}
+            className="sm:hidden h-9 px-2.5 text-xs font-semibold border border-[#D6CFC4] bg-white hover:bg-[#F3F0EA] text-[#1C1917] rounded-lg inline-flex items-center gap-1 cursor-pointer"
+          >
+            {viewMode === 'map' ? (
+              <>
+                <LayoutGrid className="w-3.5 h-3.5" />
+                Lista
+              </>
+            ) : (
+              <>
+                <MapIcon className="w-3.5 h-3.5" />
+                Plano
+              </>
+            )}
+          </button>
+
+          <div className="hidden sm:flex items-center p-0.5 bg-[#F3F0EA] rounded-lg">
             <button
-              key={key}
               type="button"
-              onClick={() => setZoneFilter(key)}
-              className={`px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[30px] ${
-                zoneFilter === key
-                  ? 'bg-[#1C1917] text-white border-[#1C1917]'
-                  : 'bg-white text-[#57534E] border-[#E5E0D8] hover:text-[#1C1917]'
+              onClick={() => setViewMode('map')}
+              className={`h-8 px-2.5 text-xs font-medium rounded-md flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                viewMode === 'map'
+                  ? 'bg-white text-[#1C1917]'
+                  : 'text-[#57534E] hover:text-[#1C1917]'
               }`}
             >
-              {label}
+              <MapIcon className="w-3.5 h-3.5" />
+              Plano
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              className={`h-8 px-2.5 text-xs font-medium rounded-md flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                viewMode === 'grid'
+                  ? 'bg-white text-[#1C1917]'
+                  : 'text-[#57534E] hover:text-[#1C1917]'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              Lista
+            </button>
+          </div>
+
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={onOpenEditor}
+              aria-label="Editar plano"
+              title="Editar plano"
+              className="h-9 px-2.5 text-xs font-medium border border-[#D6CFC4] bg-white hover:bg-[#F3F0EA] text-[#1C1917] rounded-lg inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <PencilRuler className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Editar plano</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -255,7 +239,7 @@ export function FloorplanView({
           contentHeight={floorplan.canvasHeight}
           focusRect={zoneFocusRect}
           focusKey={`${zoneFilter}_${statusFilter}`}
-          className="flex-1 min-h-[380px] mt-2"
+          className="flex-1 min-h-0 mt-1.5"
         >
           {() => (
             <div
@@ -374,11 +358,11 @@ export function FloorplanView({
                   {table.status !== 'free' ? (
                     <>
                       <span className="font-mono-tabular text-[11px] font-semibold mt-1 leading-none">
-                        {formatMoney(table.currentTotal, currency)}
+                        {table.currentItemCount > 0 ? `${table.currentItemCount} ud.` : 'Abierta'}
                       </span>
                       {!isRound && !isStool && (
                         <span className="text-[10px] opacity-80 mt-0.5 leading-none">
-                          {table.currentItemCount} art. · {getElapsedMinutes(table.openedAt)}
+                          {getElapsedMinutes(table.openedAt)}
                         </span>
                       )}
                     </>
@@ -395,13 +379,13 @@ export function FloorplanView({
         </ZoomableCanvas>
       ) : (
         /* Touch-friendly Grid / Mobile View */
-        <div className="flex-1 overflow-y-auto pb-20 lg:pb-6">
+        <div className="flex-1 overflow-y-auto pt-1.5 pb-3">
           {filteredTables.length === 0 ? (
             <div className="py-12 text-center text-sm text-[#78716C]">
               No hay mesas que coincidan con este filtro.
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-2">
               {filteredTables.map((table) => (
                 <button
                   key={table.id}
@@ -417,11 +401,7 @@ export function FloorplanView({
                     </span>
                     <span
                       className={`text-[11px] font-medium ${
-                        table.status === 'bill_requested'
-                          ? 'text-white/90'
-                          : table.status === 'occupied'
-                          ? 'text-[#92400E]'
-                          : 'text-[#2F6F4E]'
+                        table.status !== 'free' ? 'text-[#92400E]' : 'text-[#2F6F4E]'
                       }`}
                     >
                       {getStatusLabel(table.status)}
@@ -432,15 +412,9 @@ export function FloorplanView({
                     {table.status !== 'free' ? (
                       <>
                         <div className="font-mono-tabular text-base font-semibold">
-                          {formatMoney(table.currentTotal, currency)}
+                          {table.currentItemCount > 0 ? `${table.currentItemCount} ud.` : 'Abierta'}
                         </div>
-                        <div
-                          className={`flex items-center gap-2 text-[11px] mt-1 ${
-                            table.status === 'bill_requested' ? 'text-white/80' : 'text-[#57534E]'
-                          }`}
-                        >
-                          <span>{table.currentItemCount} art.</span>
-                          <span aria-hidden="true">·</span>
+                        <div className="flex items-center gap-2 text-[11px] mt-1 text-[#57534E]">
                           <span className="inline-flex items-center gap-0.5">
                             <Clock className="w-3 h-3" />
                             {getElapsedMinutes(table.openedAt)}

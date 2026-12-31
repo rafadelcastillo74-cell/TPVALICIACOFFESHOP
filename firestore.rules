@@ -204,7 +204,7 @@ service cloud.firestore {
 
     function isValidOrderItem(data, isCreate) {
       return data.keys().hasAll(['id', 'productId', 'name', 'variantLabel', 'extrasLabel', 'unitPrice', 'quantity', 'taxRate', 'station', 'notes', 'sent', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'productId', 'name', 'variantLabel', 'extrasLabel', 'unitPrice', 'quantity', 'taxRate', 'station', 'notes', 'sent', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'productId', 'name', 'variantLabel', 'extrasLabel', 'unitPrice', 'quantity', 'taxRate', 'station', 'notes', 'sent', 'ready', 'createdAt', 'updatedAt']) &&
         isValidId(data.id) &&
         data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 128 &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
@@ -216,6 +216,7 @@ service cloud.firestore {
         data.station in ['barra', 'cocina'] &&
         data.notes is string && data.notes.size() <= 200 &&
         data.sent is bool &&
+        (!('ready' in data) || data.ready is bool) &&
         data.updatedAt == request.time &&
         (!isCreate || data.createdAt == request.time);
     }
@@ -407,7 +408,7 @@ service cloud.firestore {
           incoming().id == existing().id && incoming().createdAt == existing().createdAt &&
           (isAdmin() || (
             get(/databases/$(database)/documents/orders/$(orderId)).data.status in ['open', 'bill_requested'] &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'notes', 'sent', 'unitPrice', 'variantLabel', 'extrasLabel', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'notes', 'sent', 'ready', 'unitPrice', 'variantLabel', 'extrasLabel', 'updatedAt'])
           ));
         allow delete: if isValidId(orderId) && isValidId(itemId) && isAuthorized() &&
           (isAdmin() || get(/databases/$(database)/documents/orders/$(orderId)).data.status in ['open', 'bill_requested']);

@@ -299,13 +299,13 @@ export function StaffManager({
         <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 space-y-1">
           <div className="font-semibold text-[#9F2B2B]">Administrador principal</div>
           <p className="text-[#57534E] leading-relaxed">
-            Exactamente los mismos permisos que tú: editar carta y fotos, diseñar plano y mesas, configurar impresora de tickets, ver caja y hacer devoluciones, añadir o quitar usuarios y nombrar otros administradores.
+            Exactamente los mismos permisos que tú: editar carta y fotos, diseñar plano y mesas, ver cocina y barra, añadir o quitar usuarios y nombrar otros administradores.
           </p>
         </div>
         <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 space-y-1">
-          <div className="font-semibold text-[#2F6F4E]">Camarero / Barra</div>
+          <div className="font-semibold text-[#2F6F4E]">Camarero / Cocina / Barra</div>
           <p className="text-[#57534E] leading-relaxed">
-            Puede abrir mesas desde su móvil o el PC, añadir productos, enviar comandas, cobrar, imprimir tickets y consultar la caja del día. No puede cambiar precios, plano, impresora ni usuarios.
+            Puede abrir mesas desde su móvil, añadir productos, enviar comandas y ver o marcar pedidos listos en la pantalla de Cocina y Barra. No puede cambiar carta, plano ni usuarios.
           </p>
         </div>
       </div>

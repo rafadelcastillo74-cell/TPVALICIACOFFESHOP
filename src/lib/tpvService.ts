@@ -683,6 +683,7 @@ export async function addOrIncrementOrderItem(params: {
         station: params.product.station,
         notes: cleanNotes,
         sent: false,
+        ready: false,
       };
       await setDoc(doc(db, 'orders', params.orderId, 'items', itemId), {
         ...newItem,
@@ -767,6 +768,43 @@ export async function markItemsSent(orderId: string, items: OrderItem[]): Promis
     for (const it of unsent) {
       batch.update(doc(db, 'orders', orderId, 'items', it.id), {
         sent: true,
+        ready: false,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `orders/${orderId}/items`);
+  }
+}
+
+export async function toggleOrderItemReady(
+  orderId: string,
+  itemId: string,
+  ready: boolean
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'orders', orderId, 'items', itemId), {
+      ready,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `orders/${orderId}/items/${itemId}`);
+  }
+}
+
+export async function markOrderItemsReady(
+  orderId: string,
+  items: OrderItem[],
+  ready: boolean
+): Promise<void> {
+  const targets = items.filter((it) => it.sent && Boolean(it.ready) !== ready);
+  if (targets.length === 0) return;
+  try {
+    const batch = writeBatch(db);
+    for (const it of targets) {
+      batch.update(doc(db, 'orders', orderId, 'items', it.id), {
+        ready,
         updatedAt: serverTimestamp(),
       });
     }

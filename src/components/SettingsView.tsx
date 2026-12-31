@@ -57,12 +57,12 @@ export function SettingsView({
           Ajustes del Local y Nube
         </h2>
         <p className="text-xs text-[#78716C]">
-          Información que aparece en tus tickets, configuración de IVA y copias de seguridad.
+          Datos básicos de Alicia Coffeeshop y copia de seguridad de tu carta y plano.
         </p>
       </div>
 
       <form onSubmit={handleSave} className="bg-white border border-[#E5E0D8] rounded-xl p-5 space-y-4 text-xs">
-        <h3 className="text-sm font-semibold text-[#1C1917]">Datos fiscales y contacto</h3>
+        <h3 className="text-sm font-semibold text-[#1C1917]">Datos del local</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-[#57534E] mb-1">Nombre del local</label>
@@ -180,7 +180,7 @@ export function SettingsView({
           <div>Base de datos: {firebaseProjectInfo.firestoreDatabaseId}</div>
         </div>
         <p className="text-[#78716C] leading-relaxed">
-          Para subir este TPV a GitHub, puedes sincronizar el repositorio directamente desde AI Studio. Tu carta, mesas, ventas e impresora seguirán siempre conectados a esta misma base de datos Firebase en la nube.
+          Tu carta, mesas, comandas en directo y equipo están siempre sincronizados en esta misma base de datos Firebase en la nube.
         </p>
         <div className="pt-1">
           <button

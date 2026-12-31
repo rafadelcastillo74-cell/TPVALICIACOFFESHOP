@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   collection,
@@ -7,29 +7,27 @@ import {
   limit,
   onSnapshot,
   query,
+  where,
 } from 'firebase/firestore';
 import {
   BookOpen,
+  ChefHat,
   LayoutGrid,
   LogOut,
   PencilRuler,
-  Printer,
-  Receipt,
   Settings,
   Users,
 } from 'lucide-react';
 import { AliciaLogo } from './components/AliciaLogo';
 import { CatalogManager } from './components/CatalogManager';
+import { CocinaView, type ActiveComandaGroup } from './components/CocinaView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FloorplanEditor } from './components/FloorplanEditor';
 import { FloorplanView } from './components/FloorplanView';
 import { LoginView } from './components/LoginView';
 import { PosOrderView } from './components/PosOrderView';
-import { SalesReportView } from './components/SalesReportView';
 import { SettingsView } from './components/SettingsView';
 import { StaffManager } from './components/StaffManager';
-import { ThermalReceipt } from './components/ThermalReceipt';
-import { TicketPrinterView } from './components/TicketPrinterView';
 import {
   DEFAULT_FLOORPLAN_CONFIG,
   DEFAULT_PRINTER_CONFIG,
@@ -45,7 +43,6 @@ import {
   signOutFirebase,
   testConnection,
 } from './lib/firebase';
-import { executePrintJob } from './lib/thermalPrinter';
 import {
   fetchAuthorizedEmails,
   openOrderForTable,
@@ -60,7 +57,6 @@ import type {
   Order,
   OrderItem,
   PrinterConfig,
-  PrintJob,
   Product,
   StaffMemberPublic,
   VenueConfig,
@@ -92,12 +88,12 @@ function TpvWorkspace() {
   const [selectedTableId, setSelectedTableId] = useState<string>('');
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
   const [activeOrderItems, setActiveOrderItems] = useState<OrderItem[]>([]);
+  const [openOrders, setOpenOrders] = useState<Order[]>([]);
+  const [openItemsByOrder, setOpenItemsByOrder] = useState<Record<string, OrderItem[]>>({});
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
-  // Toast & Print state
+  // Toast state
   const [toast, setToast] = useState('');
-  const [printJob, setPrintJob] = useState<PrintJob | null>(null);
-  const [rawbtLink, setRawbtLink] = useState('');
   const imagesMigratedRef = useRef(false);
 
   const notify = useCallback((msg: string) => {
@@ -398,6 +394,85 @@ function TpvWorkspace() {
     };
   }, [authReady, isAuthorized, activeOrderId, reportSnapshotError]);
 
+  // Live subscription to ALL active open orders (for Cocina / Barra display across devices)
+  useEffect(() => {
+    if (!authReady || !isAuthorized || !isInitialized) {
+      setOpenOrders([]);
+      setOpenItemsByOrder({});
+      return;
+    }
+
+    const q = query(
+      collection(db, 'orders'),
+      where('status', 'in', ['open', 'bill_requested']),
+      limit(80)
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        setOpenOrders(snap.docs.map((d) => d.data() as Order));
+      },
+      (err) => reportSnapshotError(err, OperationType.LIST, 'orders')
+    );
+
+    return () => unsub();
+  }, [authReady, isAuthorized, isInitialized, reportSnapshotError]);
+
+  // Dynamically subscribe to line items for every active open order
+  const openOrderIdsKey = openOrders
+    .map((o) => o.id)
+    .sort()
+    .join(',');
+
+  useEffect(() => {
+    if (!authReady || !isAuthorized || !isInitialized || !openOrderIdsKey) {
+      setOpenItemsByOrder({});
+      return;
+    }
+
+    const ids = openOrderIdsKey.split(',').filter(Boolean);
+    const unsubs: Array<() => void> = [];
+
+    // Drop stale entries for closed orders
+    setOpenItemsByOrder((prev) => {
+      const next: Record<string, OrderItem[]> = {};
+      for (const id of ids) {
+        if (prev[id]) next[id] = prev[id];
+      }
+      return next;
+    });
+
+    for (const orderId of ids) {
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'orders', orderId, 'items'), limit(150)),
+          (snap) => {
+            const list = snap.docs.map((d) => d.data() as OrderItem);
+            setOpenItemsByOrder((prev) => ({ ...prev, [orderId]: list }));
+          },
+          (err) => reportSnapshotError(err, OperationType.LIST, `orders/${orderId}/items`)
+        )
+      );
+    }
+
+    return () => {
+      for (const fn of unsubs) fn();
+    };
+  }, [authReady, isAuthorized, isInitialized, openOrderIdsKey, reportSnapshotError]);
+
+  const activeComandas = useMemo<ActiveComandaGroup[]>(() => {
+    const tableById = new Map(tables.map((t) => [t.id, t]));
+    return openOrders.map((order) => ({
+      order,
+      table: tableById.get(order.tableId),
+      items: openItemsByOrder[order.id] || [],
+    }));
+  }, [openOrders, openItemsByOrder, tables]);
+
+  const pendingComandaTablesCount = useMemo(() => {
+    return activeComandas.filter((g) => g.items.some((it) => it.sent && !it.ready)).length;
+  }, [activeComandas]);
+
   const handleSelectTable = async (table: BarTable) => {
     if (!operator) return;
     if (!table.currentOrderId) {
@@ -407,29 +482,11 @@ function TpvWorkspace() {
     setActiveTab('tpv');
   };
 
-  const handlePrintJob = async (job: PrintJob) => {
-    setPrintJob(job);
-    setRawbtLink('');
-    try {
-      const result = await executePrintJob(job, venue, printer);
-      if (result.rawbtUrl) {
-        setRawbtLink(result.rawbtUrl);
-      }
-      notify(result.message);
-    } catch (err) {
-      notify(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo imprimir. Comprueba la conexión de la impresora.'
-      );
-    }
-  };
-
   const handleInitialized = async (admin: StaffMemberPublic) => {
     setIsInitialized(true);
     setOperator(admin);
     await refreshAdminLists();
-    notify('TPV inicializado con la carta de Alicia Coffeeshop y el plano del bar.');
+    notify('Comandero inicializado con la carta de Alicia Coffeeshop y el plano del local.');
   };
 
   if (!authReady) {
@@ -457,27 +514,30 @@ function TpvWorkspace() {
   const isAdmin = operator.role === 'admin' && isFirebaseAdmin;
 
   const navItems: Array<{ id: AppTab; label: string; icon: typeof LayoutGrid; adminOnly?: boolean }> = [
-    { id: 'mesas', label: 'Mesas', icon: LayoutGrid },
-    { id: 'caja', label: 'Caja', icon: Receipt },
+    { id: 'mesas', label: 'Comandar', icon: LayoutGrid },
+    {
+      id: 'cocina',
+      label: pendingComandaTablesCount > 0 ? `Cocina (${pendingComandaTablesCount})` : 'Cocina',
+      icon: ChefHat,
+    },
     { id: 'plano', label: 'Plano', icon: PencilRuler, adminOnly: true },
     { id: 'carta', label: 'Carta', icon: BookOpen, adminOnly: true },
-    { id: 'tickets', label: 'Impresora', icon: Printer, adminOnly: true },
     { id: 'equipo', label: 'Equipo', icon: Users, adminOnly: true },
     { id: 'ajustes', label: 'Ajustes', icon: Settings, adminOnly: true },
   ];
 
   const visibleNav = navItems.filter((item) => !item.adminOnly || isAdmin);
   const mobilePrimary = isAdmin
-    ? visibleNav.filter((item) => ['mesas', 'caja', 'carta'].includes(item.id))
+    ? visibleNav.filter((item) => ['mesas', 'cocina', 'carta'].includes(item.id))
     : visibleNav;
   const mobileExtra = isAdmin
-    ? visibleNav.filter((item) => !['mesas', 'caja', 'carta'].includes(item.id))
+    ? visibleNav.filter((item) => !['mesas', 'cocina', 'carta'].includes(item.id))
     : [];
 
   return (
     <div className="min-h-screen h-dvh flex flex-col bg-[#FAF9F6] overflow-hidden">
-      {/* Top Bar — Clean 3-Zone Layout */}
-      <header className="h-14 shrink-0 bg-white border-b border-[#E5E0D8] px-4 lg:px-6 flex items-center justify-between gap-6">
+      {/* Top Bar — Slim on mobile to maximize workspace */}
+      <header className="h-11 lg:h-14 shrink-0 bg-white border-b border-[#E5E0D8] px-3 lg:px-6 flex items-center justify-between gap-4">
         <button
           type="button"
           onClick={() => setActiveTab('mesas')}
@@ -528,12 +588,11 @@ function TpvWorkspace() {
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 min-h-0 px-3 lg:px-5 pt-2 pb-16 lg:pb-3 overflow-hidden flex flex-col">
+      <main className="flex-1 min-h-0 px-2 lg:px-5 pt-1.5 pb-[52px] lg:pt-2 lg:pb-3 overflow-hidden flex flex-col">
         {activeTab === 'mesas' && (
           <FloorplanView
             tables={tables}
             floorplan={floorplan}
-            currency={venue.currency}
             isAdmin={isAdmin}
             onSelectTable={handleSelectTable}
             onOpenEditor={() => setActiveTab('plano')}
@@ -554,7 +613,6 @@ function TpvWorkspace() {
               setActiveTab('mesas');
             }}
             onSwitchTable={handleSelectTable}
-            onPrintJob={handlePrintJob}
             onNotify={notify}
           />
         )}
@@ -569,9 +627,13 @@ function TpvWorkspace() {
               onClick={() => setActiveTab('mesas')}
               className="px-4 py-2 bg-[#1C1917] text-white text-sm rounded-lg cursor-pointer"
             >
-              Volver a Mesas
+              Volver a Comandar
             </button>
           </div>
+        )}
+
+        {activeTab === 'cocina' && (
+          <CocinaView comandas={activeComandas} onNotify={notify} />
         )}
 
         {activeTab === 'plano' && isAdmin && (
@@ -587,15 +649,6 @@ function TpvWorkspace() {
           />
         )}
 
-        {activeTab === 'tickets' && isAdmin && (
-          <TicketPrinterView
-            venue={venue}
-            printer={printer}
-            onPrintJob={handlePrintJob}
-            onNotify={notify}
-          />
-        )}
-
         {activeTab === 'equipo' && isAdmin && (
           <StaffManager
             authorizedEmails={authorizedEmails}
@@ -603,15 +656,6 @@ function TpvWorkspace() {
             currentUserEmail={firebaseUser.email || ''}
             ownerEmail={OWNER_EMAIL}
             onRefresh={refreshAdminLists}
-            onNotify={notify}
-          />
-        )}
-
-        {activeTab === 'caja' && (
-          <SalesReportView
-            venue={venue}
-            isAdmin={isAdmin}
-            onPrintJob={handlePrintJob}
             onNotify={notify}
           />
         )}
@@ -631,7 +675,7 @@ function TpvWorkspace() {
 
       {/* Mobile Bottom Navigation Bar */}
       <nav
-        className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-white border-t border-[#E5E0D8] grid items-center px-2 ${
+        className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 h-12 bg-white border-t border-[#E5E0D8] grid items-center px-2 ${
           mobileExtra.length > 0 ? 'grid-cols-4' : 'grid-cols-2'
         }`}
       >
@@ -705,30 +749,10 @@ function TpvWorkspace() {
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-16 lg:bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#1C1917] text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg max-w-[90vw] text-center flex items-center gap-3">
+        <div className="fixed bottom-16 lg:bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#1C1917] text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg max-w-[90vw] text-center">
           <span>{toast}</span>
-          {rawbtLink && (
-            <a
-              href={rawbtLink}
-              className="underline text-[#FCA5A5] whitespace-nowrap"
-            >
-              Abrir RawBT
-            </a>
-          )}
         </div>
       )}
-
-      {/* Hidden Thermal Print Surface (isolated by @media print CSS) */}
-      <div className="hidden print:block">
-        {printJob && (
-          <ThermalReceipt
-            id="thermal-print-root"
-            job={printJob}
-            venue={venue}
-            printer={printer}
-          />
-        )}
-      </div>
     </div>
   );
 }

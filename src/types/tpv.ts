@@ -10,11 +10,10 @@ export type PrinterConnectionMode = 'browser' | 'webusb' | 'serial' | 'rawbt';
 export type AppTab =
   | 'mesas'
   | 'tpv'
+  | 'cocina'
   | 'plano'
   | 'carta'
-  | 'tickets'
   | 'equipo'
-  | 'caja'
   | 'ajustes';
 
 export interface StaffMemberPublic {
@@ -156,6 +155,7 @@ export interface OrderItem {
   station: ProductStation;
   notes: string;
   sent: boolean;
+  ready?: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

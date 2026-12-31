@@ -53,7 +53,7 @@ export function LoginView({
     e.preventDefault();
     if (!firebaseUser || !firebaseUser.email) return;
     if (!setupName.trim() || !setupUser.trim() || !setupPass.trim()) {
-      setLocalError('Completa los datos para inicializar el TPV.');
+      setLocalError('Completa los datos para inicializar el comandero.');
       return;
     }
     setLocalError('');
@@ -68,7 +68,7 @@ export function LoginView({
       });
       onInitialized(admin);
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Error al inicializar el TPV.');
+      setLocalError(err instanceof Error ? err.message : 'Error al inicializar el comandero.');
     } finally {
       setSetupBusy(false);
     }
@@ -100,7 +100,7 @@ export function LoginView({
 
           <div className="relative z-10 space-y-2 mt-8 lg:mt-0">
             <h2 className="font-display text-2xl leading-snug text-white">
-              TPV en la nube para salón, esquina y terraza.
+              Comandero en tiempo real para sala, barra y cocina.
             </h2>
             <p className="text-xs text-white/80 leading-relaxed">
               San Pedro Alcántara · Marbella. Cada miembro del equipo entra con su propia cuenta y contraseña de Google autorizada.
@@ -259,7 +259,7 @@ export function LoginView({
                 disabled={setupBusy}
                 className="w-full min-h-[48px] bg-[#9F2B2B] hover:bg-[#832222] disabled:opacity-60 text-white text-sm font-medium rounded-xl transition-colors cursor-pointer"
               >
-                {setupBusy ? 'Creando carta y plano en la nube...' : 'Activar TPV Alicia Coffeeshop'}
+                {setupBusy ? 'Creando carta y plano en la nube...' : 'Activar Comandero Alicia Coffeeshop'}
               </button>
             </form>
           )}
@@ -268,7 +268,7 @@ export function LoginView({
           {firebaseUser && !loadingVenue && isAuthorized && !isInitialized && !isFirebaseAdmin && (
             <div className="space-y-4">
               <h1 className="font-display text-2xl font-semibold text-[#1C1917]">
-                TPV aún no inicializado
+                Comandero aún no inicializado
               </h1>
               <p className="text-sm text-[#57534E] leading-relaxed">
                 El administrador principal debe activar el local una primera vez antes de que el equipo pueda abrir mesas.
